@@ -26,6 +26,8 @@ The current SA9023 schedule maps TV volume 1–80 linearly to SA9023 30–100:
 
 It follows the daily TV volume checkpoints, including the 05:50–07:00 morning rise in five-point steps. The SA9023 sink is resolved by its PipeWire node name and USB product ID, not a transient sink number. The target display is bound by EDID manufacturer, product code, and serial number. Same-identity links are allowed: enabled connectors are preferred and unreadable paths fall back to another matching link. Only one path is used for each operation. A different serial number is excluded even when the model name matches. Missing or unreadable identities are retried without permanently stopping the schedule.
 
+From 22:14 until 05:49, the SA9023 volume is checked every five minutes and corrected to 30 when needed. If the sink is unavailable, the service keeps retrying and applies the current scheduled level when it returns.
+
 ### Install
 
 Requirements: Bash, Python 3, `ddcutil`, `wpctl`/PipeWire, and a user session with systemd.

@@ -36,11 +36,14 @@ set_value() {
         if id="$(find_sink)"; then break; else rc=$?; fi
         if (( rc != 10 )); then return 1; fi
         if (( attempt == 1 )); then log 'SA9023 SPDIF sink not ready; retrying every 10 seconds for up to 3 minutes'; fi
-        if (( attempt == 18 )); then log 'ERROR SA9023 SPDIF sink still unavailable after 3 minutes'; return 1; fi
+        if (( attempt == 18 )); then log 'SA9023 SPDIF sink still unavailable after 3 minutes'; return 10; fi
         sleep 10
     done
-    wpctl set-volume "$id" "${target}%"
     observed="$(read_value "$id")"
+    if (( observed != target )); then
+        wpctl set-volume "$id" "${target}%"
+        observed="$(read_value "$id")"
+    fi
     (( observed == target )) || { log "ERROR readback=$observed target=$target"; return 1; }
     log "SA9023 sink=$id volume=$observed/100 target=$target verified"
 }
@@ -84,6 +87,23 @@ else
     run_event startup-catch-up set "$catchup_target"
 fi
 
+night_checks_until() {
+    local end="$1" wait_seconds
+    while (( $(date +%s) < end )); do
+        wait_seconds=$((end - $(date +%s)))
+        (( wait_seconds > 300 )) && wait_seconds=300
+        (( wait_seconds > 0 )) || break
+        sleep "$wait_seconds"
+        (( $(date +%s) < end )) || break
+        run_event 'nightly-check' set 30
+    done
+}
+
+morning_start="$(date -d "$day 05:49:00" +%s)"
+if (( now < morning_start )); then
+    night_checks_until "$morning_start"
+fi
+
 for event in "${events[@]}"; do
     IFS='|' read -r at action value <<<"$event"
     event_epoch="$(date -d "$day $at:00" +%s)"
@@ -93,3 +113,5 @@ for event in "${events[@]}"; do
     run_event "$at" "$action" "$value"
 done
 log 'completed today'
+next_start="$(date -d "$day + 1 day 05:49:00" +%s)"
+night_checks_until "$next_start"
